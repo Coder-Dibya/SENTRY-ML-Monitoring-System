@@ -1,0 +1,315 @@
+<!-- <!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SENTRY reports</title>
+<style>
+  body { font-family: system-ui, sans-serif; max-width: 860px; margin: 2rem auto; padding: 0 1rem; }
+  table { width: 100%; border-collapse: collapse; }
+  th, td { border-bottom: 1px solid #ccd; padding: .4rem; text-align: left; }
+  button { padding: .4rem .8rem; cursor: pointer; }
+  #single { display: none; }
+  body.single > * { display: none; }
+  body.single > #single { display: block; }
+  @media print { .no-print { display: none; } }
+</style>
+</head>
+<body>
+<h1 id="title">SENTRY report</h1>
+<p class="no-print"><a href="index.html">Back to dashboard</a></p>
+<p class="no-print">Dataset:
+  <select id="filter" onchange="show()"><option value="">All</option></select>
+  <button onclick="saveCsv(list(), 'sentry_report.csv')">Download all (CSV)</button>
+  <button onclick="window.print()">Download all (PDF)</button>
+</p>
+<table>
+  <thead><tr><th>ID</th><th>Dataset</th><th>Batch</th><th>Predictions</th><th>Status</th><th class="no-print">Download</th></tr></thead>
+  <tbody id="rows"></tbody>
+</table>
+<div id="single"></div>
+<script>
+let data = [];
+const cols = ['id', 'created_at', 'dataset', 'scenario', 'summary', 'status',
+              'broken_rules', 'drifted_columns', 'outlier_percent', 'confidence'];
+const list = () => {
+  const d = document.getElementById('filter').value;
+  return data.filter(r => !d || r.dataset === d);
+};
+
+function show() {
+  const d = document.getElementById('filter').value;
+  document.getElementById('title').textContent = 'SENTRY ' + (d ? d + ' ' : '') + 'report';
+  document.getElementById('rows').innerHTML = list().map(r =>
+    `<tr><td>${r.id}</td><td>${r.dataset}</td><td>${r.scenario}</td><td>${r.summary}</td>
+     <td>${r.status}</td><td class="no-print"><button onclick="oneCsv(${r.id})">CSV</button>
+     <button onclick="onePdf(${r.id})">PDF</button></td></tr>`).join('');
+}
+
+function saveCsv(rows, name) {
+  const text = [cols.join(',')]
+    .concat(rows.map(r => cols.map(c => '"' + r[c] + '"').join(','))).join('\n');
+  const link = document.createElement('a');
+  link.href = URL.createObjectURL(new Blob([text], { type: 'text/csv' }));
+  link.download = name;
+  link.click();
+}
+
+function oneCsv(id) {
+  saveCsv(data.filter(r => r.id === id), 'sentry_check_' + id + '.csv');
+}
+
+function onePdf(id) {
+  const r = data.find(x => x.id === id);
+  document.getElementById('single').innerHTML =
+    '<h1>' + r.dataset + ' report: check #' + id + '</h1><table>' +
+    cols.map(c => '<tr><th>' + c.replaceAll('_', ' ') + '</th><td>' + r[c] + '</td></tr>').join('') +
+    '</table>';
+  document.body.classList.add('single');
+  window.print();
+}
+window.onafterprint = () => document.body.classList.remove('single');
+
+async function load() {
+  data = await (await fetch('/api/history/all')).json();
+  [...new Set(data.map(r => r.dataset))].forEach(d =>
+    document.getElementById('filter').add(new Option(d, d)));
+  show();
+}
+load();
+</script>
+</body>
+</html> -->
+
+
+
+
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SENTRY — Reports</title>
+<style>
+  :root {
+    --navy: #0f1d3a; --navy-2: #182b52;
+    --accent: #3b82f6; --accent-2: #60a5fa;
+    --bg: #f3f6fb; --card: #fff; --text: #172033;
+    --muted: #64748b; --border: #e2e8f0;
+    --radius: 16px; --shadow: 0 10px 30px rgba(15,29,58,.08);
+    --speed: .25s;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+    background:
+      radial-gradient(1200px 600px at 10% -10%, rgba(59,130,246,.10), transparent 60%),
+      radial-gradient(900px 500px at 110% 0%, rgba(99,102,241,.08), transparent 55%),
+      var(--bg);
+    color: var(--text); line-height: 1.55;
+  }
+  .topbar {
+    position: sticky; top: 0; z-index: 50;
+    background: linear-gradient(120deg, var(--navy), var(--navy-2));
+    color: #fff; box-shadow: 0 4px 20px rgba(15,29,58,.25);
+  }
+  .topbar-inner {
+    max-width: 1040px; margin: 0 auto; padding: .9rem 1.2rem;
+    display: flex; align-items: center; gap: 1rem; flex-wrap: wrap;
+  }
+  .brand { display: flex; align-items: center; gap: .6rem; font-weight: 800; letter-spacing: .14em; font-size: .95rem; }
+  .brand .dot { width: 12px; height: 12px; border-radius: 50%; background: #22c55e; animation: pulse 2.2s infinite; }
+  @keyframes pulse {
+    0% { box-shadow: 0 0 0 0 rgba(34,197,94,.6); }
+    70% { box-shadow: 0 0 0 10px rgba(34,197,94,0); }
+    100% { box-shadow: 0 0 0 0 rgba(34,197,94,0); }
+  }
+  nav { display: flex; gap: .35rem; flex-wrap: wrap; margin-left: auto; }
+  nav a {
+    color: #cbd5e1; text-decoration: none; padding: .45rem .8rem;
+    border-radius: 10px; font-size: .88rem; font-weight: 500;
+    transition: background var(--speed), color var(--speed), transform var(--speed);
+  }
+  nav a:hover, nav a.active { background: rgba(255,255,255,.12); color: #fff; transform: translateY(-1px); }
+  main { max-width: 1040px; margin: 0 auto; padding: 2rem 1.2rem 4rem; }
+  h1 { font-size: 1.9rem; margin: 0 0 .25rem; letter-spacing: -.02em; }
+  .subtitle { color: var(--muted); margin: 0 0 1.6rem; font-size: .95rem; }
+  .card {
+    background: var(--card); border: 1px solid var(--border);
+    border-radius: var(--radius); box-shadow: var(--shadow);
+    padding: 1.3rem 1.4rem; margin-bottom: 1.4rem;
+    animation: rise .5s ease both;
+  }
+  @keyframes rise { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: translateY(0); } }
+  .row { display: flex; gap: .8rem; flex-wrap: wrap; align-items: center; margin-bottom: 1rem; }
+  label { font-weight: 600; font-size: .9rem; }
+  select {
+    font: inherit; padding: .55rem .8rem;
+    border: 1px solid var(--border); border-radius: 10px;
+    background: #fff; color: var(--text);
+    transition: border-color var(--speed), box-shadow var(--speed);
+  }
+  select:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px rgba(59,130,246,.18); }
+  button {
+    font: inherit; font-weight: 600;
+    padding: .55rem 1rem;
+    border: 1px solid var(--border); border-radius: 10px;
+    background: #fff; color: var(--text); cursor: pointer;
+    transition: transform var(--speed), box-shadow var(--speed), background var(--speed), border-color var(--speed);
+  }
+  button:hover { transform: translateY(-2px); box-shadow: 0 8px 18px rgba(15,29,58,.12); border-color: #cbd5e1; }
+  button.primary {
+    background: linear-gradient(135deg, var(--accent), var(--accent-2));
+    color: #fff; border: none;
+    box-shadow: 0 8px 20px rgba(59,130,246,.35);
+  }
+  .row .spacer { flex: 1; }
+
+  .wrap { overflow-x: auto; border-radius: 12px; border: 1px solid var(--border); }
+  table { width: 100%; border-collapse: collapse; font-size: .92rem; }
+  th {
+    text-align: left; font-weight: 700; font-size: .78rem;
+    text-transform: uppercase; letter-spacing: .06em;
+    color: var(--muted); background: #f8fafc;
+    padding: .75rem .9rem; border-bottom: 1px solid var(--border);
+  }
+  td { padding: .65rem .9rem; border-bottom: 1px solid var(--border); }
+  tbody tr { transition: background var(--speed); animation: rise .35s ease both; }
+  tbody tr:hover { background: #f8fafc; }
+  tbody tr:last-child td { border-bottom: none; }
+
+  .pill { display: inline-block; padding: .2rem .6rem; border-radius: 999px; font-size: .78rem; font-weight: 700; }
+  .pill.HEALTHY { background: #dcfce7; color: #166534; }
+  .pill.WARNING { background: #fef3c7; color: #92400e; }
+  .pill.SILENT { background: #fee2e2; color: #991b1b; }
+
+  .btn-sm { padding: .35rem .7rem; font-size: .82rem; border-radius: 8px; }
+
+  #single { display: none; }
+  body.single > * { display: none; }
+  body.single > #single { display: block; }
+  #single h1 { margin-bottom: 1rem; }
+  #single table { border: 1px solid var(--border); border-radius: 12px; overflow: hidden; }
+  #single th { width: 38%; text-transform: none; letter-spacing: 0; font-size: .9rem; background: #f8fafc; }
+  #single td { font-weight: 500; }
+
+  @media print {
+    .no-print { display: none; }
+    body { background: #fff; }
+    .card { box-shadow: none; border: 1px solid #ddd; animation: none; }
+    .topbar { display: none; }
+  }
+  @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+</style>
+</head>
+<body>
+
+<header class="topbar no-print">
+  <div class="topbar-inner">
+    <div class="brand"><span class="dot"></span>SENTRY</div>
+    <nav>
+      <a href="index.html">Dashboard</a>
+      <a href="charts.html">Charts</a>
+      <a href="details.html">Details</a>
+      <a href="history.html">Alerts &amp; History</a>
+      <a href="report.html" class="active">Reports</a>
+    </nav>
+  </div>
+</header>
+
+<main>
+  <h1 id="title">SENTRY report</h1>
+  <p class="subtitle no-print">Filter, inspect, and export any check as CSV or PDF.</p>
+
+  <div class="card no-print">
+    <div class="row" style="margin-bottom:0">
+      <label for="filter">Dataset</label>
+      <select id="filter" onchange="show()"><option value="">All</option></select>
+      <span class="spacer"></span>
+      <button class="primary" onclick="saveCsv(list(), 'sentry_report.csv')">Download all (CSV)</button>
+      <button onclick="window.print()">Download all (PDF)</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>ID</th><th>Dataset</th><th>Batch</th><th>Predictions</th><th>Status</th>
+            <th class="no-print">Download</th>
+          </tr>
+        </thead>
+        <tbody id="rows"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <div id="single"></div>
+</main>
+
+<script>
+let data = [];
+const cols = ['id', 'created_at', 'dataset', 'scenario', 'summary', 'status',
+              'broken_rules', 'drifted_columns', 'outlier_percent', 'confidence'];
+const list = () => {
+  const d = document.getElementById('filter').value;
+  return data.filter(r => !d || r.dataset === d);
+};
+
+function pillClass(status) {
+  if (status === 'HEALTHY') return 'HEALTHY';
+  if (status === 'WARNING') return 'WARNING';
+  return 'SILENT';
+}
+
+function show() {
+  const d = document.getElementById('filter').value;
+  document.getElementById('title').textContent = 'SENTRY ' + (d ? d + ' ' : '') + 'report';
+  document.getElementById('rows').innerHTML = list().map((r, i) =>
+    `<tr style="animation-delay:${Math.min(i * 20, 300)}ms">
+       <td>${r.id}</td><td>${r.dataset}</td><td>${r.scenario}</td><td>${r.summary}</td>
+       <td><span class="pill ${pillClass(r.status)}">${r.status}</span></td>
+       <td class="no-print">
+         <button class="btn-sm" onclick="oneCsv(${r.id})">CSV</button>
+         <button class="btn-sm" onclick="onePdf(${r.id})">PDF</button>
+       </td>
+     </tr>`).join('');
+}
+
+function saveCsv(rows, name) {
+  const text = [cols.join(',')]
+    .concat(rows.map(r => cols.map(c => '"' + r[c] + '"').join(','))).join('\n');
+  const link = document.createElement('a');
+  link.href = URL.createObjectURL(new Blob([text], { type: 'text/csv' }));
+  link.download = name;
+  link.click();
+}
+
+function oneCsv(id) {
+  saveCsv(data.filter(r => r.id === id), 'sentry_check_' + id + '.csv');
+}
+
+function onePdf(id) {
+  const r = data.find(x => x.id === id);
+  document.getElementById('single').innerHTML =
+    '<h1>' + r.dataset + ' report: check #' + id + '</h1><table>' +
+    cols.map(c => '<tr><th>' + c.replaceAll('_', ' ') + '</th><td>' + r[c] + '</td></tr>').join('') +
+    '</table>';
+  document.body.classList.add('single');
+  window.print();
+}
+window.onafterprint = () => document.body.classList.remove('single');
+
+async function load() {
+  data = await (await fetch('/api/history/all')).json();
+  [...new Set(data.map(r => r.dataset))].forEach(d =>
+    document.getElementById('filter').add(new Option(d, d)));
+  show();
+}
+load();
+</script>
+</body>
+</html>

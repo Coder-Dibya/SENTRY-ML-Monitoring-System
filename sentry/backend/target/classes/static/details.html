@@ -1,0 +1,212 @@
+<!-- <!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SENTRY details</title>
+<style>
+  body { font-family: system-ui, sans-serif; max-width: 760px; margin: 2rem auto; padding: 0 1rem; }
+  table { width: 100%; border-collapse: collapse; margin-bottom: 2rem; }
+  th, td { border-bottom: 1px solid #ccd; padding: .4rem; text-align: left; }
+</style>
+</head>
+<body>
+<h1>Last check details</h1>
+<p><a href="index.html">Back to dashboard</a></p>
+<div id="out">Run a check on the dashboard first.</div>
+<script>
+function table(title, heads, rows, empty = 'No problems found.') {
+  let html = '<h2>' + title + '</h2>';
+  if (!rows.length) return html + '<p>' + empty + '</p>';
+  html += '<table><tr>' + heads.map(h => '<th>' + h + '</th>').join('') + '</tr>';
+  html += rows.map(r => '<tr>' + r.map(c => '<td>' + c + '</td>').join('') + '</tr>').join('');
+  return html + '</table>';
+}
+
+const r = JSON.parse(localStorage.getItem('last'));
+if (r && r.reasons) {
+  document.getElementById('out').innerHTML =
+    '<p><b>' + r.status + '</b></p>' +
+    '<h2>Why this result?</h2><ul>' +
+      r.reasons.map(t => '<li>' + t + '</li>').join('') + '</ul>' +
+    table('Performance', ['Measure', '%'], Object.entries(r.performance || {}),
+      'Not measured: the file has no valid target column.') +
+    table('Data quality', ['Column', 'Missing', 'Negative'],
+      r.quality.map(q => [q.column, q.missing, q.negative])) +
+    table('Drifted columns', ['Column', 'PSI', 'Change (std devs)', 'Model importance %'],
+      r.drift.map(d => [d.column, d.psi, d.change, d.importance])) +
+    table('Most unusual rows (up to 10)', ['Row', 'Score (lower is stranger)'],
+      r.anomalies.map(a => [a.row, a.score]));
+}
+</script>
+</body>
+</html> -->
+
+
+
+
+
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SENTRY — Check Details</title>
+<style>
+  :root {
+    --navy: #0f1d3a; --navy-2: #182b52;
+    --accent: #3b82f6; --accent-2: #60a5fa;
+    --bg: #f3f6fb; --card: #fff; --text: #172033;
+    --muted: #64748b; --border: #e2e8f0;
+    --radius: 16px; --shadow: 0 10px 30px rgba(15,29,58,.08);
+    --speed: .25s;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+    background:
+      radial-gradient(1200px 600px at 10% -10%, rgba(59,130,246,.10), transparent 60%),
+      radial-gradient(900px 500px at 110% 0%, rgba(99,102,241,.08), transparent 55%),
+      var(--bg);
+    color: var(--text); line-height: 1.55;
+  }
+  .topbar {
+    position: sticky; top: 0; z-index: 50;
+    background: linear-gradient(120deg, var(--navy), var(--navy-2));
+    color: #fff; box-shadow: 0 4px 20px rgba(15,29,58,.25);
+  }
+  .topbar-inner {
+    max-width: 980px; margin: 0 auto; padding: .9rem 1.2rem;
+    display: flex; align-items: center; gap: 1rem; flex-wrap: wrap;
+  }
+  .brand { display: flex; align-items: center; gap: .6rem; font-weight: 800; letter-spacing: .14em; font-size: .95rem; }
+  .brand .dot { width: 12px; height: 12px; border-radius: 50%; background: #22c55e; animation: pulse 2.2s infinite; }
+  @keyframes pulse {
+    0% { box-shadow: 0 0 0 0 rgba(34,197,94,.6); }
+    70% { box-shadow: 0 0 0 10px rgba(34,197,94,0); }
+    100% { box-shadow: 0 0 0 0 rgba(34,197,94,0); }
+  }
+  nav { display: flex; gap: .35rem; flex-wrap: wrap; margin-left: auto; }
+  nav a {
+    color: #cbd5e1; text-decoration: none; padding: .45rem .8rem;
+    border-radius: 10px; font-size: .88rem; font-weight: 500;
+    transition: background var(--speed), color var(--speed), transform var(--speed);
+  }
+  nav a:hover, nav a.active { background: rgba(255,255,255,.12); color: #fff; transform: translateY(-1px); }
+  main { max-width: 980px; margin: 0 auto; padding: 2rem 1.2rem 4rem; }
+  h1 { font-size: 1.9rem; margin: 0 0 .25rem; letter-spacing: -.02em; }
+  .subtitle { color: var(--muted); margin: 0 0 1.6rem; font-size: .95rem; }
+  .card {
+    background: var(--card); border: 1px solid var(--border);
+    border-radius: var(--radius); box-shadow: var(--shadow);
+    padding: 1.3rem 1.4rem; margin-bottom: 1.4rem;
+    animation: rise .5s ease both;
+  }
+  .card:nth-child(2) { animation-delay: .06s; }
+  .card:nth-child(3) { animation-delay: .12s; }
+  .card:nth-child(4) { animation-delay: .18s; }
+  .card:nth-child(5) { animation-delay: .24s; }
+  @keyframes rise { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: translateY(0); } }
+  h2 { font-size: 1.08rem; margin: 0 0 .8rem; }
+
+  .status-badge {
+    display: inline-flex; align-items: center; gap: .5rem;
+    padding: .45rem .9rem; border-radius: 999px;
+    font-weight: 700; font-size: .9rem; letter-spacing: .02em;
+    background: #f8fafc; border: 1px solid var(--border);
+  }
+  .status-badge .led {
+    width: 9px; height: 9px; border-radius: 50%; background: var(--muted);
+  }
+  .status-badge.HEALTHY { background: #ecfdf5; border-color: #a7f3d0; color: #166534; }
+  .status-badge.HEALTHY .led { background: #16a34a; animation: blink 2s infinite; }
+  .status-badge.WARNING { background: #fffbeb; border-color: #fde68a; color: #92400e; }
+  .status-badge.WARNING .led { background: #d97706; animation: blink 2s infinite; }
+  .status-badge.broken { background: #fef2f2; border-color: #fecaca; color: #991b1b; }
+  .status-badge.broken .led { background: #dc2626; animation: blink 1.2s infinite; }
+  @keyframes blink { 0%,100% { opacity: 1; } 50% { opacity: .35; } }
+
+  ul.reasons { margin: 0; padding-left: 1.1rem; }
+  ul.reasons li { margin-bottom: .45rem; animation: rise .35s ease both; }
+
+  .wrap { overflow-x: auto; border-radius: 12px; border: 1px solid var(--border); }
+  table { width: 100%; border-collapse: collapse; font-size: .92rem; }
+  th {
+    text-align: left; font-weight: 700; font-size: .78rem;
+    text-transform: uppercase; letter-spacing: .06em;
+    color: var(--muted); background: #f8fafc;
+    padding: .75rem .9rem; border-bottom: 1px solid var(--border);
+  }
+  td { padding: .65rem .9rem; border-bottom: 1px solid var(--border); }
+  tbody tr { transition: background var(--speed); }
+  tbody tr:hover { background: #f8fafc; }
+  tbody tr:last-child td { border-bottom: none; }
+  .empty {
+    text-align: center; color: var(--muted);
+    padding: 1.6rem 1rem; background: #f8fafc;
+    border: 1px dashed var(--border); border-radius: 12px;
+  }
+  @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <div class="topbar-inner">
+    <div class="brand"><span class="dot"></span>SENTRY</div>
+    <nav>
+      <a href="index.html">Dashboard</a>
+      <a href="charts.html">Charts</a>
+      <a href="details.html" class="active">Details</a>
+      <a href="history.html">Alerts &amp; History</a>
+      <a href="report.html">Reports</a>
+    </nav>
+  </div>
+</header>
+
+<main>
+  <h1>Last check details</h1>
+  <p class="subtitle">A breakdown of the most recent batch you ran from the dashboard.</p>
+  <div id="out"></div>
+</main>
+
+<script>
+function table(title, heads, rows, empty = 'No problems found.') {
+  let html = '<section class="card"><h2>' + title + '</h2>';
+  if (!rows.length) return html + '<div class="empty">' + empty + '</div></section>';
+  html += '<div class="wrap"><table><thead><tr>' +
+    heads.map(h => '<th>' + h + '</th>').join('') + '</tr></thead><tbody>';
+  html += rows.map(r => '<tr>' + r.map(c => '<td>' + c + '</td>').join('') + '</tr>').join('');
+  return html + '</tbody></table></div></section>';
+}
+
+function badge(status) {
+  const cls = status === 'HEALTHY' ? 'HEALTHY' : status === 'WARNING' ? 'WARNING' : 'broken';
+  return '<div class="status-badge ' + cls + '" style="margin-bottom:1rem">' +
+    '<span class="led"></span>' + status + '</div>';
+}
+
+const r = JSON.parse(localStorage.getItem('last'));
+if (r && r.reasons) {
+  document.getElementById('out').innerHTML =
+    badge(r.status) +
+    '<section class="card"><h2>Why this result?</h2><ul class="reasons">' +
+      r.reasons.map((t, i) => '<li style="animation-delay:' + (i * 50) + 'ms">' + t + '</li>').join('') +
+    '</ul></section>' +
+    table('Performance', ['Measure', '%'], Object.entries(r.performance || {}),
+      'Not measured: the file has no valid target column.') +
+    table('Data quality', ['Column', 'Missing', 'Negative'],
+      r.quality.map(q => [q.column, q.missing, q.negative])) +
+    table('Drifted columns', ['Column', 'PSI', 'Change (std devs)', 'Model importance %'],
+      r.drift.map(d => [d.column, d.psi, d.change, d.importance])) +
+    table('Most unusual rows (up to 10)', ['Row', 'Score (lower is stranger)'],
+      r.anomalies.map(a => [a.row, a.score]));
+} else {
+  document.getElementById('out').innerHTML =
+    '<section class="card"><div class="empty">Run a check on the dashboard first.</div></section>';
+}
+</script>
+</body>
+</html>

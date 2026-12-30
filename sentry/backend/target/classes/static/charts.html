@@ -1,0 +1,269 @@
+<!-- <!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SENTRY charts</title>
+<style>
+  body { font-family: system-ui, sans-serif; max-width: 760px; margin: 2rem auto; padding: 0 1rem; }
+  canvas { margin-bottom: 2.5rem; }
+</style>
+</head>
+<body>
+<h1>SENTRY charts</h1>
+<p><a href="index.html">Back to dashboard</a></p>
+<p id="note">Showing your last 10 checks, oldest first.</p>
+<canvas id="drift"></canvas>
+<canvas id="scores"></canvas>
+<canvas id="status"></canvas>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<script>
+function draw(id, type, title, labels, datasets) {
+  new Chart(document.getElementById(id), {
+    type, data: { labels, datasets },
+    options: { plugins: { title: { display: true, text: title } },
+               scales: { y: { beginAtZero: true } } }
+  });
+}
+
+async function load() {
+  const rows = (await (await fetch('/api/history')).json()).reverse();
+  if (!rows.length) {
+    document.getElementById('note').textContent = 'No checks yet. Run one on the dashboard.';
+    return;
+  }
+  const labels = rows.map(r => r.scenario + ' #' + r.id);
+
+  draw('drift', 'bar', 'Drifted columns (out of 30)', labels,
+    [{ label: 'Columns', data: rows.map(r => r.drifted_columns) }]);
+
+  draw('scores', 'line', 'Outliers and confidence (%)', labels, [
+    { label: 'Outliers %', data: rows.map(r => r.outlier_percent) },
+    { label: 'Confidence %', data: rows.map(r => r.confidence) }
+  ]);
+
+  const names = ['HEALTHY', 'WARNING', 'SILENT FAILURE'];
+  draw('status', 'bar', 'Checks by status', names, [{
+    label: 'Checks',
+    data: names.map(n => rows.filter(r => r.status === n).length),
+    backgroundColor: ['#2e7d32', '#b45f00', '#b00020']
+  }]);
+}
+load();
+</script>
+</body>
+</html> -->
+
+
+
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SENTRY — Charts</title>
+<style>
+  :root {
+    --navy: #0f1d3a; --navy-2: #182b52;
+    --accent: #3b82f6; --accent-2: #60a5fa;
+    --bg: #f3f6fb; --card: #fff; --text: #172033;
+    --muted: #64748b; --border: #e2e8f0;
+    --radius: 16px; --shadow: 0 10px 30px rgba(15,29,58,.08);
+    --speed: .25s;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+    background:
+      radial-gradient(1200px 600px at 10% -10%, rgba(59,130,246,.10), transparent 60%),
+      radial-gradient(900px 500px at 110% 0%, rgba(99,102,241,.08), transparent 55%),
+      var(--bg);
+    color: var(--text); line-height: 1.55;
+  }
+  .topbar {
+    position: sticky; top: 0; z-index: 50;
+    background: linear-gradient(120deg, var(--navy), var(--navy-2));
+    color: #fff; box-shadow: 0 4px 20px rgba(15,29,58,.25);
+  }
+  .topbar-inner {
+    max-width: 980px; margin: 0 auto; padding: .9rem 1.2rem;
+    display: flex; align-items: center; gap: 1rem; flex-wrap: wrap;
+  }
+  .brand { display: flex; align-items: center; gap: .6rem; font-weight: 800; letter-spacing: .14em; font-size: .95rem; }
+  .brand .dot { width: 12px; height: 12px; border-radius: 50%; background: #22c55e; animation: pulse 2.2s infinite; }
+  @keyframes pulse {
+    0% { box-shadow: 0 0 0 0 rgba(34,197,94,.6); }
+    70% { box-shadow: 0 0 0 10px rgba(34,197,94,0); }
+    100% { box-shadow: 0 0 0 0 rgba(34,197,94,0); }
+  }
+  nav { display: flex; gap: .35rem; flex-wrap: wrap; margin-left: auto; }
+  nav a {
+    color: #cbd5e1; text-decoration: none; padding: .45rem .8rem;
+    border-radius: 10px; font-size: .88rem; font-weight: 500;
+    transition: background var(--speed), color var(--speed), transform var(--speed);
+  }
+  nav a:hover, nav a.active { background: rgba(255,255,255,.12); color: #fff; transform: translateY(-1px); }
+  main { max-width: 980px; margin: 0 auto; padding: 2rem 1.2rem 4rem; }
+  h1 { font-size: 1.9rem; margin: 0 0 .25rem; letter-spacing: -.02em; }
+  .subtitle { color: var(--muted); margin: 0 0 1.6rem; font-size: .95rem; }
+  .card {
+    background: var(--card); border: 1px solid var(--border);
+    border-radius: var(--radius); box-shadow: var(--shadow);
+    padding: 1.3rem 1.4rem; margin-bottom: 1.4rem;
+    animation: rise .5s ease both;
+  }
+  .card:nth-child(2) { animation-delay: .08s; }
+  .card:nth-child(3) { animation-delay: .16s; }
+  .card:nth-child(4) { animation-delay: .24s; }
+  @keyframes rise { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: translateY(0); } }
+  .card h2 { font-size: 1.05rem; margin: 0 0 .8rem; }
+  .chart-wrap { position: relative; height: 320px; }
+  canvas { max-width: 100%; }
+  #note { color: var(--muted); font-size: .92rem; margin: 0 0 1.2rem; }
+  .empty {
+    text-align: center; color: var(--muted);
+    padding: 3rem 1rem; border: 1px dashed var(--border);
+    border-radius: 12px; background: #f8fafc;
+  }
+  @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <div class="topbar-inner">
+    <div class="brand"><span class="dot"></span>SENTRY</div>
+    <nav>
+      <a href="index.html">Dashboard</a>
+      <a href="charts.html" class="active">Charts</a>
+      <a href="details.html">Details</a>
+      <a href="history.html">Alerts &amp; History</a>
+      <a href="report.html">Reports</a>
+    </nav>
+  </div>
+</header>
+
+<main>
+  <h1>Charts</h1>
+  <p id="note" class="subtitle">Showing your last 10 checks, oldest first.</p>
+
+  <div id="chartsArea">
+    <section class="card">
+      <h2>Drifted columns</h2>
+      <div class="chart-wrap"><canvas id="drift"></canvas></div>
+    </section>
+    <section class="card">
+      <h2>Outliers and confidence</h2>
+      <div class="chart-wrap"><canvas id="scores"></canvas></div>
+    </section>
+    <section class="card">
+      <h2>Checks by status</h2>
+      <div class="chart-wrap"><canvas id="status"></canvas></div>
+    </section>
+  </div>
+</main>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<script>
+Chart.defaults.font.family = '"Inter", system-ui, sans-serif';
+Chart.defaults.color = '#64748b';
+
+function draw(id, type, title, labels, datasets, extraOptions = {}) {
+  const ctx = document.getElementById(id).getContext('2d');
+  new Chart(ctx, {
+    type,
+    data: { labels, datasets },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      animation: { duration: 900, easing: 'easeOutQuart' },
+      plugins: {
+        title: { display: false },
+        legend: { labels: { usePointStyle: true, boxWidth: 8, padding: 16 } },
+        tooltip: {
+          backgroundColor: '#0f1d3a',
+          padding: 10,
+          cornerRadius: 8,
+          titleFont: { weight: '700' }
+        }
+      },
+      scales: {
+        y: {
+          beginAtZero: true,
+          grid: { color: 'rgba(100,116,139,.12)' },
+          ticks: { padding: 8 }
+        },
+        x: { grid: { display: false }, ticks: { padding: 6 } }
+      },
+      ...extraOptions
+    }
+  });
+}
+
+function showEmpty(message) {
+  document.getElementById('note').textContent = message;
+  document.getElementById('chartsArea').innerHTML =
+    '<div class="empty">' + message + '</div>';
+}
+
+async function load() {
+  try {
+    const rows = (await (await fetch('/api/history')).json()).reverse();
+    if (!rows.length) {
+      showEmpty('No checks yet. Run one on the dashboard.');
+      return;
+    }
+    const labels = rows.map(r => r.scenario + ' #' + r.id);
+
+    draw('drift', 'bar', 'Drifted columns (out of 30)', labels, [{
+      label: 'Columns',
+      data: rows.map(r => r.drifted_columns),
+      backgroundColor: 'rgba(59,130,246,.75)',
+      hoverBackgroundColor: 'rgba(59,130,246,1)',
+      borderRadius: 8,
+      maxBarThickness: 42
+    }]);
+
+    draw('scores', 'line', 'Outliers and confidence (%)', labels, [
+      {
+        label: 'Outliers %',
+        data: rows.map(r => r.outlier_percent),
+        borderColor: '#dc2626',
+        backgroundColor: 'rgba(220,38,38,.12)',
+        pointBackgroundColor: '#dc2626',
+        pointRadius: 4,
+        pointHoverRadius: 6,
+        tension: .35,
+        fill: true
+      },
+      {
+        label: 'Confidence %',
+        data: rows.map(r => r.confidence),
+        borderColor: '#16a34a',
+        backgroundColor: 'rgba(22,163,74,.12)',
+        pointBackgroundColor: '#16a34a',
+        pointRadius: 4,
+        pointHoverRadius: 6,
+        tension: .35,
+        fill: true
+      }
+    ]);
+
+    const names = ['HEALTHY', 'WARNING', 'SILENT FAILURE'];
+    draw('status', 'bar', 'Checks by status', names, [{
+      label: 'Checks',
+      data: names.map(n => rows.filter(r => r.status === n).length),
+      backgroundColor: ['rgba(22,163,74,.8)', 'rgba(217,119,6,.8)', 'rgba(220,38,38,.8)'],
+      borderRadius: 8,
+      maxBarThickness: 64
+    }], { scales: { x: { grid: { display: false } }, y: { beginAtZero: true, grid: { color: 'rgba(100,116,139,.12)' }, ticks: { precision: 0 } } } });
+  } catch (e) {
+    showEmpty('Could not load history. Check the server.');
+  }
+}
+load();
+</script>
+</body>
+</html>
